@@ -20,3 +20,9 @@
 docker network create hugegraph-net
 docker run -d --name hugegraph-server --network hugegraph-net -p 8080:8080 hugegraph/hugegraph:1.3.0
 docker run -d --name hugegraph-hubble --network hugegraph-net -p 8088:8088 hugegraph/hubble:1.5.0
+2. Cài thư viện và chạy mã nguồn:
+```powershell
+python -m pip install requests
+python demo_hugegraph.py
+```
+3. Mở giao diện trực quan Hubble tại `[invalid URL]` → **Create Graph** (`Graph ID: hugegraph`, `Graph Name: hugegraph`, `Hostname: hugegraph-server`, `Port: 8080`) → chạy lệnh `g.E()` trong mục **Data Analyze**.
