@@ -1,0 +1,11 @@
+id,name,district,type
+1,BenThanh,Quan1,TramTrungTam
+2,UEH_CoSoA,Quan3,CoSoDaiHoc
+3,UEH_CoSoB,Quan10,CoSoDaiHoc
+4,NhaThoDucBa,Quan1,DiaDiemLichSu
+5,Landmark81,BinhThanh,TrungTamThuongMai
+6,BenXeMienDong,BinhThanh,BenXeLienTinh
+7,ThaoCamVien,Quan1,KhuVuiChoi
+8,HangXanh,BinhThanh,NutGiaoThong
+9,ThuDuc_Center,ThuDuc,TrungTamKhuVuc
+10,SuoiTien,ThuDuc,KhuDuLich

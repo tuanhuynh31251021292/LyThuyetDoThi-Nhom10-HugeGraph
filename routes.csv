@@ -1,0 +1,16 @@
+source,target,distance,time,road_type
+BenThanh,NhaThoDucBa,1.2,5.0,NoiDo
+BenThanh,UEH_CoSoA,2.1,8.0,NoiDo
+NhaThoDucBa,ThaoCamVien,1.5,6.0,NoiDo
+UEH_CoSoA,UEH_CoSoB,3.4,12.0,NoiDo
+UEH_CoSoA,ThaoCamVien,2.8,10.0,NoiDo
+ThaoCamVien,HangXanh,2.2,7.0,NoiDo
+HangXanh,Landmark81,1.8,6.0,DaiLo
+HangXanh,BenXeMienDong,2.5,9.0,NoiDo
+Landmark81,ThuDuc_Center,6.5,15.0,XaLo
+BenXeMienDong,ThuDuc_Center,5.8,14.0,XaLo
+ThuDuc_Center,SuoiTien,5.2,12.0,XaLo
+UEH_CoSoB,BenThanh,3.8,14.0,NoiDo
+BenThanh,HangXanh,4.2,13.0,DaiLo
+ThaoCamVien,Landmark81,3.0,9.0,NoiDo
+BenXeMienDong,SuoiTien,9.5,22.0,XaLo
