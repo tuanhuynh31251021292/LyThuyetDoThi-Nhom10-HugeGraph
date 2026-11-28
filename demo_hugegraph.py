@@ -13,10 +13,12 @@ import collections
 import csv
 import heapq
 import json
+import os
 import requests
 
 BASE_URL = "http://localhost:8080"
 GRAPH_NAME = "hugegraph"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def run_gremlin(query):
@@ -74,8 +76,11 @@ def load_csv_to_hugegraph():
     # Xóa dữ liệu cũ để tránh trùng lặp khi chạy lại nhiều lần
     run_gremlin("g.E().drop(); g.V().drop();")
 
+    loc_path = os.path.join(SCRIPT_DIR, "locations.csv")
+    route_path = os.path.join(SCRIPT_DIR, "routes.csv")
+
     # Nạp 10 đỉnh (locations)
-    with open("locations.csv", mode="r", encoding="utf-8-sig") as f:
+    with open(loc_path, mode="r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             name = row["name"].strip()
             district = row["district"].strip()
@@ -88,7 +93,7 @@ def load_csv_to_hugegraph():
 
     # Nạp 15 cạnh (routes)
     routes_list = []
-    with open("routes.csv", mode="r", encoding="utf-8-sig") as f:
+    with open(route_path, mode="r", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             src = row["source"].strip()
             dst = row["target"].strip()
@@ -113,7 +118,8 @@ def demo_cypher():
     q1 = "MATCH (n:location) RETURN n.name AS dia_diem LIMIT 10"
     nodes = [item["dia_diem"] for item in run_cypher(q1)]
 
-    q2 = "MATCH (a:location {name: 'BenThanh'})-[:Route]->(b:location) RETURN b.name AS noi_truc_tiep"
+    # Không dùng mũi tên: mỗi tuyến chỉ lưu 1 hướng, bỏ hướng để tìm được cả 2 chiều (giống bothE trong Gremlin)
+    q2 = "MATCH (a:location {name: 'BenThanh'})-[:Route]-(b:location) RETURN b.name AS noi_truc_tiep"
     neighbors = [item["noi_truc_tiep"] for item in run_cypher(q2)]
 
     print(f" -> Cypher lấy danh sách ({len(nodes)} đỉnh): {', '.join(nodes)}")

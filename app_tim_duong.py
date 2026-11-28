@@ -510,14 +510,14 @@ class TrafficApp:
 
         try:
             q1 = "MATCH (n:location) RETURN n.name AS dia_diem LIMIT 10"
-            q2 = f"MATCH (a:location {{name: '{start}'}})-[:Route]->(b:location) RETURN b.name AS noi_truc_tiep"
+            q2 = f"MATCH (a:location {{name: '{start}'}})-[:Route]-(b:location) RETURN b.name AS noi_truc_tiep"
 
             t0 = time.perf_counter()
             nodes = [item["dia_diem"] for item in run_cypher(q1)]
             neighbors = [item["noi_truc_tiep"] for item in run_cypher(q2)]
             elapsed_ms = (time.perf_counter() - t0) * 1000
 
-            neighbor_str = ", ".join(neighbors) if neighbors else "(Không có cạnh hướng ra trực tiếp trong CSV)"
+            neighbor_str = ", ".join(neighbors) if neighbors else "(Không có tuyến nào nối trực tiếp với địa điểm này)"
             result_text = (
                 "=== DEMO TRUY VẤN OPENCYPHER QUA REST API (/cypher) ===\n"
                 f"{'-' * 66}\n"
