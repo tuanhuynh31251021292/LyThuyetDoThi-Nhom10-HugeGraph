@@ -7,6 +7,7 @@ Mô tả:
  3. Demo truy vấn khai báo bằng ngôn ngữ Cypher (openCypher) qua REST API
  4. Gọi API thuật toán BFS (shortestpath) và Dijkstra (weightedshortestpath) trên HugeGraph
  5. Đối chiếu kết quả với thuật toán BFS & Dijkstra viết bằng Python thuần
+ 6. Chạy các truy vấn cơ bản (lọc, bậc của đỉnh, tuyến dài nhất...) và tìm nơi xa nhất bằng BFS/DFS
 """
 
 import collections
@@ -46,7 +47,7 @@ def run_cypher(query):
 
 
 def init_schema():
-    print("[1/5] Đang khởi tạo Schema trên Apache HugeGraph...")
+    print("[1/6] Đang khởi tạo Schema trên Apache HugeGraph...")
     schema_script = """
     schema = graph.schema()
     schema.propertyKey("name").asText().ifNotExist().create()
@@ -66,13 +67,20 @@ def init_schema():
           .targetLabel("location")
           .properties("distance", "time", "road_type")
           .ifNotExist().create()
+
+    // Chỉ mục để HugeGraph cho phép lọc theo điều kiện (select ... where) ở bước 6
+    schema.indexLabel("locationByDistrict").onV("location").by("district").secondary().ifNotExist().create()
+    schema.indexLabel("routeByDistance").onE("Route").by("distance").range().ifNotExist().create()
+    schema.indexLabel("locationByType").onV("location").by("type").secondary().ifNotExist().create()
+    schema.indexLabel("routeByRoadType").onE("Route").by("road_type").secondary().ifNotExist().create()
+    schema.indexLabel("routeByTime").onE("Route").by("time").range().ifNotExist().create()
     """
     run_gremlin(schema_script)
     print(" -> Khởi tạo Schema thành công!")
 
 
 def load_csv_to_hugegraph():
-    print("[2/5] Đang nạp dữ liệu từ locations.csv và routes.csv lên HugeGraph...")
+    print("[2/6] Đang nạp dữ liệu từ locations.csv và routes.csv lên HugeGraph...")
     # Xóa dữ liệu cũ để tránh trùng lặp khi chạy lại nhiều lần
     run_gremlin("g.E().drop(); g.V().drop();")
 
@@ -114,7 +122,7 @@ def load_csv_to_hugegraph():
 
 
 def demo_cypher():
-    print("[3/5] Đang chạy thử truy vấn Cypher (openCypher) qua REST API...")
+    print("[3/6] Đang chạy thử truy vấn Cypher (openCypher) qua REST API...")
     q1 = "MATCH (n:location) RETURN n.name AS dia_diem LIMIT 10"
     nodes = [item["dia_diem"] for item in run_cypher(q1)]
 
@@ -144,7 +152,7 @@ def get_vertex_id_map():
 
 
 def hugegraph_bfs_and_dijkstra(start_name, end_name):
-    print(f"[4/5] Đang chạy thuật toán trên HugeGraph từ '{start_name}' -> '{end_name}'...")
+    print(f"[4/6] Đang chạy thuật toán trên HugeGraph từ '{start_name}' -> '{end_name}'...")
     name_to_id, id_to_name = get_vertex_id_map()
     src_id = json.dumps(name_to_id[start_name])
     dst_id = json.dumps(name_to_id[end_name])
@@ -216,6 +224,154 @@ def python_bfs_and_dijkstra(routes, start, end):
     return py_bfs, py_dijk
 
 
+# ---------------------------------------------------------------------------------------
+# BƯỚC 6: CÁC TRUY VẤN CƠ BẢN (select ... where, bậc của đỉnh, nơi xa nhất)
+# ---------------------------------------------------------------------------------------
+def _read_csv(name):
+    with open(os.path.join(SCRIPT_DIR, name), encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
+
+
+def _norm(item):
+    """Đưa kết quả về dạng so sánh được (dict -> tuple đã sắp xếp, số -> làm tròn)."""
+    if isinstance(item, dict):
+        return tuple(sorted((k, _norm(v)) for k, v in item.items()))
+    if isinstance(item, (int, float)):
+        return round(float(item), 1)
+    return item
+
+
+def _norm_list(items):
+    return sorted((_norm(i) for i in items), key=str)
+
+
+def _basic_queries(locs, routes):
+    """Mỗi truy vấn gồm: tên, SQL tương đương, câu Gremlin, đáp án đúng tính từ CSV."""
+    deg = collections.Counter()
+    for r in routes:
+        deg[r["source"]] += 1
+        deg[r["target"]] += 1
+    return [
+        ("a) Địa điểm ở Bình Thạnh (select ... where)",
+         "SELECT name FROM location WHERE district = 'BinhThanh'",
+         "g.V().has('location','district','BinhThanh').values('name')",
+         sorted(r["name"] for r in locs if r["district"] == "BinhThanh")),
+        ("b) Tuyến dài hơn 5 km (select ... where)",
+         "SELECT source, target, distance FROM route WHERE distance > 5",
+         "g.E().hasLabel('Route').has('distance', gt(5)).project('Tu','Den','Km')"
+         ".by(outV().values('name')).by(inV().values('name')).by('distance')",
+         [{"Tu": r["source"], "Den": r["target"], "Km": float(r["distance"])}
+          for r in routes if float(r["distance"]) > 5]),
+        ("c) Tuyến dài nhất",
+         "SELECT MAX(distance) FROM route",
+         "g.E().hasLabel('Route').values('distance').max()",
+         [max(float(r["distance"]) for r in routes)]),
+        ("d) Số tuyến theo loại đường",
+         "SELECT road_type, COUNT(*) FROM route GROUP BY road_type",
+         "g.E().hasLabel('Route').groupCount().by('road_type')",
+         [dict(collections.Counter(r["road_type"] for r in routes))]),
+        ("e) Bậc của đỉnh Bến Thành",
+         "SELECT COUNT(*) FROM route WHERE source = 'BenThanh' OR target = 'BenThanh'",
+         "g.V().has('location','name','BenThanh').bothE('Route').count()",
+         [deg["BenThanh"]]),
+        ("f) Bậc của cả 10 địa điểm",
+         "SELECT name, COUNT(*) FROM (các đầu mút của route) GROUP BY name",
+         "g.V().hasLabel('location').project('ten','bac').by('name').by(bothE('Route').count())",
+         [{"ten": r["name"], "bac": deg[r["name"]]} for r in locs]),
+    ]
+
+
+def _adjacency(routes):
+    adj = collections.defaultdict(list)
+    for r in routes:
+        a, b, km = r["source"], r["target"], float(r["distance"])
+        adj[a].append((b, km))
+        adj[b].append((a, km))
+    return adj
+
+
+def _bfs_levels(adj, start):
+    dist, q = {start: 0}, collections.deque([start])
+    while q:
+        u = q.popleft()
+        for v, _ in adj[u]:
+            if v not in dist:
+                dist[v] = dist[u] + 1
+                q.append(v)
+    return dist
+
+
+def _dfs_order(adj, start):
+    """DFS đệ quy: trả về thứ tự duyệt và độ sâu của từng đỉnh trên cây DFS."""
+    seen, order = set(), []
+
+    def go(u, depth):
+        seen.add(u)
+        order.append((u, depth))
+        for v, _ in sorted(adj[u]):
+            if v not in seen:
+                go(v, depth + 1)
+
+    go(start, 0)
+    return order
+
+
+def _dijkstra_km(adj, start):
+    best, pq = {}, [(0.0, start)]
+    while pq:
+        d, u = heapq.heappop(pq)
+        if u in best:
+            continue
+        best[u] = d
+        for v, w in adj[u]:
+            if v not in best:
+                heapq.heappush(pq, (d + w, v))
+    return best
+
+
+def demo_truy_van_co_ban(start="BenThanh"):
+    print("\n" + "=" * 65)
+    print("[6/6] CÁC TRUY VẤN CƠ BẢN TRÊN HUGEGRAPH (Gremlin) VÀ NƠI XA NHẤT")
+    print("=" * 65)
+    locs, routes = _read_csv("locations.csv"), _read_csv("routes.csv")
+    khop = tong = 0
+    for title, sql, gremlin, expected in _basic_queries(locs, routes):
+        print("\n" + title)
+        print("  SQL tương đương : " + sql)
+        print("  Gremlin         : " + gremlin)
+        try:
+            got = run_gremlin(gremlin)
+        except requests.HTTPError as ex:
+            detail = ex.response.text.strip().replace("\n", " ")[:250] if ex.response is not None else ""
+            print("  HugeGraph       : LỖI ->", ex, "|", detail)
+            print("  Đáp án (CSV)    :", expected)
+            continue
+        except (requests.RequestException, KeyError, ValueError) as ex:
+            print("  HugeGraph       : LỖI ->", type(ex).__name__, str(ex)[:120])
+            print("  Đáp án (CSV)    :", expected)
+            continue
+        tong += 1
+        ok = _norm_list(got) == _norm_list(expected)
+        khop += ok
+        print("  HugeGraph       :", got)
+        print("  Đáp án (CSV)    :", expected)
+        print("  => KHỚP" if ok else "  => KHÁC, hãy kiểm tra lại câu truy vấn hoặc dữ liệu đã nạp")
+    print(f"\nTổng kết truy vấn cơ bản: {khop}/{tong} khớp đáp án CSV.")
+
+    adj = _adjacency(routes)
+    lv = _bfs_levels(adj, start)
+    mx = max(lv.values())
+    km = _dijkstra_km(adj, start)
+    far = max(km, key=km.get)
+    order = _dfs_order(adj, start)
+    print(f"\ng) Nơi xa nhất tính từ {start} (Python thuần)")
+    print(f"  BFS theo số chặng: xa nhất là {mx} chặng ->", sorted(k for k, v in lv.items() if v == mx))
+    print(f"  Dijkstra theo km : xa nhất là {far} ({km[far]:.1f} km)")
+    print("  Thứ tự duyệt DFS :", " -> ".join(f"{n}(sâu {d})" for n, d in order))
+    print("  Lưu ý: độ sâu DFS KHÔNG phải số chặng ngắn nhất vì DFS đi hết một nhánh trước.")
+    print("  Muốn biết nơi xa nhất theo số chặng thì dùng BFS.")
+
+
 if __name__ == "__main__":
     init_schema()
     routes = load_csv_to_hugegraph()
@@ -228,7 +384,7 @@ if __name__ == "__main__":
     py_bfs, (py_dist, py_dijk) = python_bfs_and_dijkstra(routes, start_point, end_point)
 
     print("\n" + "=" * 65)
-    print(f"[5/5] KẾT QUẢ ĐỐI CHIẾU: {start_point} -> {end_point}")
+    print(f"[5/6] KẾT QUẢ ĐỐI CHIẾU: {start_point} -> {end_point}")
     print("=" * 65)
     print(f"BFS (HugeGraph)       : {' -> '.join(hg_bfs)} ({len(hg_bfs)} trạm)")
     print(f"BFS (Python thuần)    : {' -> '.join(py_bfs)} ({len(py_bfs)} trạm)")
@@ -236,3 +392,5 @@ if __name__ == "__main__":
     print(f"Dijkstra (HugeGraph)  : {' -> '.join(hg_dijk)} ({hg_dist:.1f} km)")
     print(f"Dijkstra (Python thuần): {' -> '.join(py_dijk)} ({py_dist:.1f} km)")
     print("=" * 65)
+
+    demo_truy_van_co_ban()
