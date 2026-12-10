@@ -18,7 +18,6 @@
 | `locations.csv` | Dữ liệu 10 đỉnh (địa điểm TP.HCM) |
 | `routes.csv` | Dữ liệu 15 cạnh (km, phút, loại đường) |
 | `demo_hugegraph.py` | Chạy một lệnh là xong 6 bước: tạo Schema, nạp CSV lên HugeGraph, truy vấn Cypher, BFS / Dijkstra (đối chiếu với Python thuần), các truy vấn cơ bản bằng Gremlin (lọc, bậc của đỉnh, tuyến dài nhất, đếm theo loại đường) và tìm nơi xa nhất bằng BFS/DFS |
-| `app_tim_duong.py` | Ứng dụng giao diện (tkinter) tìm đường, gọi HugeGraph qua REST API |
 | `web_app.py` | Trang web chạy trên máy (`http://localhost:5000`) tab "Tìm đường" so sánh kết quả HugeGraph với Python thuần, tab "Truy vấn cơ bản" chạy các truy vấn lọc, bậc của đỉnh... và hiện nơi xa nhất, tab "Tự truy vấn" cho tự chọn điều kiện bằng thao tác hoặc tự gõ Gremlin/Cypher (chỉ đọc) |
 
 ## Hướng dẫn chạy nhanh (Windows + Docker)
@@ -41,7 +40,6 @@ python demo_hugegraph.py
 3. Chạy ứng dụng giao diện hoặc trang web (để chung thư mục với `demo_hugegraph.py` và hai file CSV):
 
 ```powershell
-python app_tim_duong.py
 python web_app.py
 ```
 
