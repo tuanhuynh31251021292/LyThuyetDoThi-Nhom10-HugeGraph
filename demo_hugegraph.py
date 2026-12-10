@@ -31,7 +31,7 @@ def run_gremlin(query):
         "language": "gremlin-groovy",
         "aliases": {"graph": GRAPH_NAME, "g": f"__g_{GRAPH_NAME}"},
     }
-    res = requests.post(url, json=payload, timeout=15)
+    res = requests.post(url, json=payload, timeout=60)
     res.raise_for_status()
     return res.json()["result"]["data"]
 
@@ -41,7 +41,7 @@ def run_cypher(query):
     url = f"{BASE_URL}/graphs/{GRAPH_NAME}/cypher"
     headers = {"Content-Type": "application/json"}
     # HugeGraph 1.2.0 - 1.7.0 yêu cầu header Authorization ngay cả khi chưa bật mật khẩu
-    res = requests.post(url, data=query, headers=headers, auth=("admin", "admin"), timeout=15)
+    res = requests.post(url, data=query, headers=headers, auth=("admin", "admin"), timeout=60)
     res.raise_for_status()
     return res.json()["result"]["data"]
 
