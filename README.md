@@ -1,7 +1,7 @@
 # Đồ án Lý thuyết đồ thị - Nhóm 10 (K51 KHMT - UEH)
 
 **Đề tài:** Tìm hiểu Hệ quản trị CSDL đồ thị Apache HugeGraph và ứng dụng (Mạng lưới giao thông TP.HCM)  
-**Giảng viên hướng dẫn:** ThS. Nguyễn An Tê
+**Giảng viên hướng dẫn:** ThS. Nguyễn An Tế
 
 ## Thành viên nhóm
 - Huỳnh Xuân Hoàng Tuấn (31251021292) – Trưởng nhóm
